@@ -551,7 +551,7 @@ async def download_pwa(project_id: str):
 @api_router.get("/preview/{project_id}")
 async def preview_pwa(project_id: str):
     """Get PWA project details for preview"""
-    project = await db.pwa_projects.find_one({"id": project_id})
+    project = await db.pwa_projects.find_one({"id": project_id}, {"_id": 0})
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
