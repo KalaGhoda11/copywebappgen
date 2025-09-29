@@ -1,0 +1,24 @@
+{
+  "template_id": "ecommerce",
+  "name": "E-commerce App",
+  "description": "Template for shopping apps with product catalog, cart, and checkout",
+  "category": "business",
+  "features": [
+    "product_catalog",
+    "shopping_cart",
+    "checkout",
+    "user_auth",
+    "payments"
+  ],
+  "preview_image": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiNGRjYyOTIiLz4KPHRleHQgeD0iMTAwIiB5PSIxMDAiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxNCIgZmlsbD0id2hpdGUiIHRleHQtYW5jaG9yPSJtaWRkbGUiPgpFLWNvbW1lcmNlCjwvdGV4dD4KPC9zdmc+Cg==",
+  "base_code": {
+    "app_tsx": "// E-commerce App Template\n// Generated base code for e-commerce app",
+    "components": [
+      "ProductScreen",
+      "CartScreen",
+      "CheckoutScreen"
+    ]
+  },
+  "id": "c9c5ac5a-d548-4de0-8286-9d355abdadbd",
+  "created_at": "2025-09-28T18:57:23.810202"
+}

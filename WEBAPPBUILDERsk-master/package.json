@@ -1,0 +1,16 @@
+{
+  "name": "mobile-app-generator",
+  "version": "1.0.0",
+  "description": "Full-stack web app that generates mobile apps from user prompts",
+  "main": "index.js",
+  "scripts": {
+    "dev": "npm run dev:backend & npm run dev:frontend",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && python -m uvicorn server:app --host 0.0.0.0 --port 8001 --reload",
+    "build": "cd frontend && npm run build",
+    "start": "cd backend && python -m uvicorn server:app --host 0.0.0.0 --port 8001"
+  },
+  "keywords": ["mobile", "app", "generator", "ai", "react-native"],
+  "author": "AI App Generator",
+  "license": "MIT"
+}
