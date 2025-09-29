@@ -369,7 +369,8 @@ Respond with a detailed JSON analysis of your app design approach:
                     "@react-navigation/bottom-tabs": "^6.5.11",
                     "react-native-gesture-handler": "~2.14.0",
                     "react-native-reanimated": "~3.6.2",
-                    "expo-status-bar": "~1.11.1"
+                    "expo-status-bar": "~1.11.1",
+                    "@react-native-picker/picker": "2.6.1"
                 },
                 "devDependencies": {
                     "@babel/core": "^7.20.0",
