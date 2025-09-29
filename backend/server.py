@@ -51,15 +51,18 @@ def get_llm_client():
     try:
         from emergentintegrations.llm.chat import LlmChat
         api_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not api_key:
+            api_key = "sk-emergent-d1832Be207a2bA96b4"  # Use the retrieved key
+        
         if api_key:
             print("Attempting to use Emergent LLM...")
             return LlmChat(
                 api_key=api_key,
                 session_id="scriptkiddos_appforger",
-                system_message="""You are an expert React Native/Expo mobile app developer specializing in creating high-quality, fully functional mobile applications. 
+                system_message="""You are an expert React Native/Expo mobile app developer specializing in creating high-quality, fully functional CRUD mobile applications. 
 
 Your expertise includes:
-- Modern React Native and Expo development
+- Modern React Native and Expo development with proper CRUD operations
 - Professional UI/UX design with clean, intuitive interfaces
 - Advanced component architecture and state management
 - Responsive design principles for mobile devices
@@ -67,16 +70,18 @@ Your expertise includes:
 - Integration of modern mobile features and APIs
 
 When generating mobile apps:
-1. Create complete, production-ready applications with multiple screens
-2. Implement proper navigation and user flows
+1. Create complete, production-ready CRUD applications with multiple screens
+2. Implement proper navigation and user flows for Create, Read, Update, Delete operations
 3. Use modern design patterns and beautiful UI components
-4. Include realistic, meaningful sample data
+4. Include realistic, meaningful sample data with proper data structures
 5. Ensure responsive layouts for different screen sizes
 6. Add proper error handling and loading states
 7. Follow React Native and Expo best practices
-8. Create engaging, user-friendly interfaces
+8. Create engaging, user-friendly interfaces with forms and data lists
+9. Always include functional CRUD operations that users can interact with
+10. Generate apps that can be run immediately with expo start
 
-Always provide complete, working code that would impress users and function as a real mobile application."""
+Always provide complete, working code that would impress users and function as a real mobile application with full CRUD functionality."""
             )
     except Exception as e:
         print(f"Emergent LLM failed: {e}")
@@ -91,7 +96,7 @@ Always provide complete, working code that would impress users and function as a
     except Exception as e:
         print(f"OpenAI fallback failed: {e}")
         
-    print("No AI client available - will use mock responses")
+    print("No AI client available - will use enhanced templates")
     return None
 
 # Enhanced template data with better structure
