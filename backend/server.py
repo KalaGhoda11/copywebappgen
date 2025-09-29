@@ -560,7 +560,7 @@ async def preview_pwa(project_id: str):
 @api_router.get("/projects", response_model=List[Dict[str, Any]])
 async def list_projects():
     """List all PWA projects"""
-    projects = await db.pwa_projects.find().sort("created_at", -1).to_list(50)
+    projects = await db.pwa_projects.find({}, {"_id": 0}).sort("created_at", -1).to_list(50)
     return projects
 
 # Include the router in the main app
