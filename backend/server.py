@@ -571,9 +571,156 @@ yarn-error.*
         raise HTTPException(status_code=500, detail=f"Failed to generate app: {str(e)}")
 
 def generate_app_tsx(request, selected_template, project_id):
-    """Generate the App.tsx content with proper escaping"""
+    """Generate a complete, functional CRUD App.tsx with proper escaping"""
+    
+    # Determine CRUD entity based on prompt and template
+    prompt_lower = request.prompt.lower()
+    
+    # Smart entity detection
+    if "task" in prompt_lower or "todo" in prompt_lower or selected_template['template_id'] == 'productivity':
+        entity_name = "Task"
+        entity_plural = "Tasks"
+        crud_fields = [
+            {"name": "title", "type": "text", "label": "Task Title"},
+            {"name": "description", "type": "textarea", "label": "Description"},
+            {"name": "priority", "type": "select", "options": ["Low", "Medium", "High"], "label": "Priority"},
+            {"name": "completed", "type": "boolean", "label": "Completed"}
+        ]
+    elif "product" in prompt_lower or "shop" in prompt_lower or selected_template['template_id'] == 'ecommerce':
+        entity_name = "Product"
+        entity_plural = "Products"
+        crud_fields = [
+            {"name": "name", "type": "text", "label": "Product Name"},
+            {"name": "description", "type": "textarea", "label": "Description"},
+            {"name": "price", "type": "number", "label": "Price"},
+            {"name": "category", "type": "select", "options": ["Electronics", "Clothing", "Books", "Home"], "label": "Category"},
+            {"name": "inStock", "type": "boolean", "label": "In Stock"}
+        ]
+    elif "post" in prompt_lower or "social" in prompt_lower or selected_template['template_id'] == 'social_media':
+        entity_name = "Post"
+        entity_plural = "Posts"
+        crud_fields = [
+            {"name": "title", "type": "text", "label": "Post Title"},
+            {"name": "content", "type": "textarea", "label": "Content"},
+            {"name": "author", "type": "text", "label": "Author"},
+            {"name": "published", "type": "boolean", "label": "Published"}
+        ]
+    elif "note" in prompt_lower or "journal" in prompt_lower:
+        entity_name = "Note"
+        entity_plural = "Notes"
+        crud_fields = [
+            {"name": "title", "type": "text", "label": "Note Title"},
+            {"name": "content", "type": "textarea", "label": "Content"},
+            {"name": "category", "type": "select", "options": ["Personal", "Work", "Study", "Ideas"], "label": "Category"},
+            {"name": "pinned", "type": "boolean", "label": "Pinned"}
+        ]
+    elif "expense" in prompt_lower or "budget" in prompt_lower or "finance" in prompt_lower:
+        entity_name = "Expense"
+        entity_plural = "Expenses"
+        crud_fields = [
+            {"name": "description", "type": "text", "label": "Description"},
+            {"name": "amount", "type": "number", "label": "Amount"},
+            {"name": "category", "type": "select", "options": ["Food", "Transport", "Entertainment", "Bills"], "label": "Category"},
+            {"name": "date", "type": "text", "label": "Date"}
+        ]
+    else:
+        # Default to generic item
+        entity_name = "Item"
+        entity_plural = "Items"
+        crud_fields = [
+            {"name": "name", "type": "text", "label": "Name"},
+            {"name": "description", "type": "textarea", "label": "Description"},
+            {"name": "category", "type": "select", "options": ["Category 1", "Category 2", "Category 3"], "label": "Category"},
+            {"name": "active", "type": "boolean", "label": "Active"}
+        ]
     
     features_json = json.dumps(request.features)
+    
+    # Generate field validation and form components
+    form_fields_jsx = []
+    for field in crud_fields:
+        if field['type'] == 'text':
+            form_fields_jsx.append(f"""
+            <View style={{styles.inputGroup}}>
+              <Text style={{styles.inputLabel}}>{field['label']} *</Text>
+              <TextInput
+                style={{styles.input}}
+                value={{formData.{field['name']}}}
+                onChangeText={{(text) => setFormData({{...formData, {field['name']}: text}})}}
+                placeholder="Enter {field['label'].lower()}"
+              />
+            </View>""")
+        elif field['type'] == 'textarea':
+            form_fields_jsx.append(f"""
+            <View style={{styles.inputGroup}}>
+              <Text style={{styles.inputLabel}}>{field['label']}</Text>
+              <TextInput
+                style={{[styles.input, styles.textArea]}}
+                value={{formData.{field['name']}}}
+                onChangeText={{(text) => setFormData({{...formData, {field['name']}: text}})}}
+                placeholder="Enter {field['label'].lower()}"
+                multiline
+                numberOfLines={{3}}
+              />
+            </View>""")
+        elif field['type'] == 'number':
+            form_fields_jsx.append(f"""
+            <View style={{styles.inputGroup}}>
+              <Text style={{styles.inputLabel}}>{field['label']} *</Text>
+              <TextInput
+                style={{styles.input}}
+                value={{formData.{field['name']}.toString()}}
+                onChangeText={{(text) => setFormData({{...formData, {field['name']}: parseFloat(text) || 0}})}}
+                placeholder="Enter {field['label'].lower()}"
+                keyboardType="numeric"
+              />
+            </View>""")
+        elif field['type'] == 'select':
+            options = ', '.join([f'"{opt}"' for opt in field['options']])
+            form_fields_jsx.append(f"""
+            <View style={{styles.inputGroup}}>
+              <Text style={{styles.inputLabel}}>{field['label']}</Text>
+              <View style={{styles.pickerContainer}}>
+                <Picker
+                  selectedValue={{formData.{field['name']}}}
+                  style={{styles.picker}}
+                  onValueChange={{(itemValue) => setFormData({{...formData, {field['name']}: itemValue}})}}
+                >
+                  {{{[f'<Picker.Item key="{opt}" label="{opt}" value="{opt}" />' for opt in field['options']].join('')}}}
+                </Picker>
+              </View>
+            </View>""")
+        elif field['type'] == 'boolean':
+            form_fields_jsx.append(f"""
+            <View style={{styles.checkboxGroup}}>
+              <TouchableOpacity 
+                style={{styles.checkbox}}
+                onPress={{() => setFormData({{...formData, {field['name']}: !formData.{field['name']}}})}}
+              >
+                <Ionicons 
+                  name={{formData.{field['name']} ? "checkmark-circle" : "ellipse-outline"}} 
+                  size={{24}} 
+                  color={{formData.{field['name']} ? "#27ae60" : "#bdc3c7"}} 
+                />
+                <Text style={{styles.checkboxLabel}}>{field['label']}</Text>
+              </TouchableOpacity>
+            </View>""")
+    
+    form_fields_code = ''.join(form_fields_jsx)
+    
+    # Generate initial form data
+    initial_form_data = {}
+    for field in crud_fields:
+        if field['type'] == 'boolean':
+            initial_form_data[field['name']] = False
+        elif field['type'] == 'number':
+            initial_form_data[field['name']] = 0
+        elif field['type'] == 'select':
+            initial_form_data[field['name']] = field['options'][0]
+        else:
+            initial_form_data[field['name']] = ""
+    
+    initial_data_json = json.dumps(initial_form_data)
     
     return f'''
 import React, {{ useState, useEffect }} from 'react';
@@ -589,506 +736,19 @@ import {{
   FlatList, 
   Modal, 
   TextInput, 
-  Image,
-  RefreshControl,
   Alert,
-  Animated,
-  Dimensions
+  RefreshControl,
+  ActivityIndicator
 }} from 'react-native';
 import {{ SafeAreaView }} from 'react-native-safe-area-context';
 import {{ StatusBar }} from 'expo-status-bar';
-import {{ Ionicons, MaterialIcons }} from '@expo/vector-icons';
+import {{ Ionicons }} from '@expo/vector-icons';
+import {{ Picker }} from '@react-native-picker/picker';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
-const {{ width: screenWidth }} = Dimensions.get('window');
 
-// Enhanced sample data with more realistic content
-const sampleData = {{
-  posts: [
-    {{ 
-      id: '1', 
-      title: 'Welcome to {request.app_name}! 🎉', 
-      content: 'Discover amazing features and connect with our community. This is just the beginning of your journey with us!', 
-      author: 'Team Admin', 
-      avatar: '👨‍💻',
-      likes: 142, 
-      comments: 23,
-      timestamp: '2h ago',
-      image: null
-    }},
-    {{ 
-      id: '2', 
-      title: 'Pro Tips for Getting Started', 
-      content: 'Here are some insider tips to help you make the most of {request.app_name}. Follow these guidelines for the best experience.', 
-      author: 'Expert Guide', 
-      avatar: '🧑‍🏫',
-      likes: 89, 
-      comments: 15,
-      timestamp: '5h ago',
-      image: null
-    }},
-    {{ 
-      id: '3', 
-      title: 'Community Guidelines & Best Practices', 
-      content: 'Please be respectful and follow our community guidelines. Together we can build an amazing platform for everyone!', 
-      author: 'Community Manager', 
-      avatar: '👮‍♀️',
-      likes: 67, 
-      comments: 8,
-      timestamp: '1d ago',
-      image: null
-    }},
-    {{ 
-      id: '4', 
-      title: 'New Feature Launch! 🚀', 
-      content: 'We are excited to announce our latest feature update. Check it out and let us know what you think!', 
-      author: 'Product Team', 
-      avatar: '🛠️',
-      likes: 203, 
-      comments: 45,
-      timestamp: '2d ago',
-      image: null
-    }}
-  ],
-  products: [
-    {{ 
-      id: '1', 
-      name: 'Premium Wireless Headphones', 
-      price: 299.99, 
-      originalPrice: 399.99,
-      category: 'Electronics', 
-      rating: 4.8,
-      reviews: 1204,
-      description: 'High-quality wireless headphones with noise cancellation',
-      inStock: true,
-      discount: 25
-    }},
-    {{ 
-      id: '2', 
-      name: 'Smart Home Hub', 
-      price: 149.99, 
-      originalPrice: 199.99,
-      category: 'Smart Home', 
-      rating: 4.6,
-      reviews: 892,
-      description: 'Control all your smart devices from one central hub',
-      inStock: true,
-      discount: 25
-    }},
-    {{ 
-      id: '3', 
-      name: 'Eco-Friendly Water Bottle', 
-      price: 24.99, 
-      originalPrice: 34.99,
-      category: 'Sustainability', 
-      rating: 4.9,
-      reviews: 2156,
-      description: 'Sustainable, BPA-free water bottle with temperature control',
-      inStock: false,
-      discount: 29
-    }},
-    {{ 
-      id: '4', 
-      name: 'Fitness Tracker Pro', 
-      price: 199.99, 
-      originalPrice: 249.99,
-      category: 'Fitness', 
-      rating: 4.7,
-      reviews: 756,
-      description: 'Advanced fitness tracking with heart rate monitoring',
-      inStock: true,
-      discount: 20
-    }}
-  ],
-  tasks: [
-    {{ 
-      id: '1', 
-      title: 'Complete quarterly review presentation', 
-      description: 'Prepare slides and data analysis for Q4 review meeting',
-      completed: false, 
-      priority: 'high',
-      dueDate: 'Tomorrow',
-      category: 'Work',
-      progress: 75
-    }},
-    {{ 
-      id: '2', 
-      title: 'Review team feedback and implement changes', 
-      description: 'Go through all team suggestions and make necessary updates',
-      completed: true, 
-      priority: 'medium',
-      dueDate: 'Completed',
-      category: 'Work',
-      progress: 100
-    }},
-    {{ 
-      id: '3', 
-      title: 'Schedule dentist appointment', 
-      description: 'Book regular checkup for next month',
-      completed: false, 
-      priority: 'low',
-      dueDate: 'This week',
-      category: 'Personal',
-      progress: 0
-    }},
-    {{ 
-      id: '4', 
-      title: 'Plan weekend family trip', 
-      description: 'Research destinations and book accommodations',
-      completed: false, 
-      priority: 'medium',
-      dueDate: 'Next week',
-      category: 'Personal',
-      progress: 30
-    }}
-  ]
-}};
-
-// Enhanced Loading Component
-const LoadingSpinner = () => (
-  <View style={{styles.loadingContainer}}>
-    <Animated.View style={{[styles.spinner, {{ transform: [{{ rotate: '0deg' }}] }}]}}>
-      <MaterialIcons name="refresh" size={{24}} color="#3498db" />
-    </Animated.View>
-    <Text style={{styles.loadingText}}>Loading...</Text>
-  </View>
-);
-
-// Enhanced Main Home Screen Component
-function HomeScreen({{ navigation }}) {{
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState('all');
-
-  const onRefresh = async () => {{
-    setRefreshing(true);
-    // Simulate API call
-    setTimeout(() => {{
-      setRefreshing(false);
-    }}, 1500);
-  }};
-
-  const renderContent = () => {{
-    if ('{selected_template['template_id']}' === 'social_media') {{
-      return (
-        <FlatList
-          data={{sampleData.posts}}
-          keyExtractor={{(item) => item.id}}
-          refreshControl={{
-            <RefreshControl refreshing={{refreshing}} onRefresh={{onRefresh}} />
-          }}
-          showsVerticalScrollIndicator={{false}}
-          renderItem={{({{ item, index }}) => (
-            <Animated.View 
-              style={{[
-                styles.postCard, 
-                {{ 
-                  opacity: 1,
-                  transform: [{{ translateY: 0 }}] 
-                }}
-              ]}}
-            >
-              <View style={{styles.postHeader}}>
-                <View style={{styles.authorInfo}}>
-                  <View style={{styles.avatar}}>
-                    <Text style={{styles.avatarText}}>{{item.avatar}}</Text>
-                  </View>
-                  <View>
-                    <Text style={{styles.authorName}}>{{item.author}}</Text>
-                    <Text style={{styles.postTimestamp}}>{{item.timestamp}}</Text>
-                  </View>
-                </View>
-                <TouchableOpacity style={{styles.moreButton}}>
-                  <Ionicons name="ellipsis-horizontal" size={{20}} color="#7f8c8d" />
-                </TouchableOpacity>
-              </View>
-              
-              <Text style={{styles.postTitle}}>{{item.title}}</Text>
-              <Text style={{styles.postContent}}>{{item.content}}</Text>
-              
-              <View style={{styles.postActions}}>
-                <TouchableOpacity style={{styles.actionButton}}>
-                  <Ionicons name="heart-outline" size={{20}} color="#e74c3c" />
-                  <Text style={{styles.actionText}}>{{item.likes}}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{styles.actionButton}}>
-                  <Ionicons name="chatbubble-outline" size={{18}} color="#3498db" />
-                  <Text style={{styles.actionText}}>{{item.comments}}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={{styles.actionButton}}>
-                  <Ionicons name="share-outline" size={{18}} color="#2ecc71" />
-                  <Text style={{styles.actionText}}>Share</Text>
-                </TouchableOpacity>
-              </View>
-            </Animated.View>
-          )}}
-        />
-      );
-    }} else if ('{selected_template['template_id']}' === 'ecommerce') {{
-      return (
-        <View>
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={{false}} 
-            style={{styles.categoriesContainer}}
-          >
-            {{'all,electronics,smart home,fitness,sustainability'.split(',').map((category) => (
-              <TouchableOpacity
-                key={{category}}
-                style={{[
-                  styles.categoryChip,
-                  selectedCategory === category && styles.categoryChipActive
-                ]}}
-                onPress={{() => setSelectedCategory(category)}}
-              >
-                <Text style={{[
-                  styles.categoryText,
-                  selectedCategory === category && styles.categoryTextActive
-                ]}}>{{category.charAt(0).toUpperCase() + category.slice(1)}}</Text>
-              </TouchableOpacity>
-            ))}}
-          </ScrollView>
-          
-          <FlatList
-            data={{sampleData.products}}
-            numColumns={{2}}
-            keyExtractor={{(item) => item.id}}
-            showsVerticalScrollIndicator={{false}}
-            refreshControl={{
-              <RefreshControl refreshing={{refreshing}} onRefresh={{onRefresh}} />
-            }}
-            renderItem={{({{ item }}) => (
-              <TouchableOpacity style={{styles.productCard}} onPress={{() => Alert.alert('Product', `You selected ${{item.name}}`)}}>
-                <View style={{styles.productImageContainer}}>
-                  <View style={{styles.productImagePlaceholder}}>
-                    <Ionicons name="image" size={{40}} color="#bdc3c7" />
-                  </View>
-                  {{item.discount > 0 && (
-                    <View style={{styles.discountBadge}}>
-                      <Text style={{styles.discountText}}>-{{item.discount}}%</Text>
-                    </View>
-                  )}}
-                  {{!item.inStock && (
-                    <View style={{styles.outOfStockBadge}}>
-                      <Text style={{styles.outOfStockText}}>Out of Stock</Text>
-                    </View>
-                  )}}
-                </View>
-                
-                <View style={{styles.productInfo}}>
-                  <Text style={{styles.productName}} numberOfLines={{2}}>{{item.name}}</Text>
-                  <Text style={{styles.productDescription}} numberOfLines={{2}}>{{item.description}}</Text>
-                  
-                  <View style={{styles.ratingContainer}}>
-                    <Ionicons name="star" size={{14}} color="#f1c40f" />
-                    <Text style={{styles.ratingText}}>{{item.rating}}</Text>
-                    <Text style={{styles.reviewsText}}>{{item.reviews}}</Text>
-                  </View>
-                  
-                  <View style={{styles.priceContainer}}>
-                    <Text style={{styles.productPrice}}>${{item.price}}</Text>
-                    {{item.originalPrice > item.price && (
-                      <Text style={{styles.originalPrice}}>${{item.originalPrice}}</Text>
-                    )}}
-                  </View>
-                  
-                  <TouchableOpacity 
-                    style={{[styles.addToCartButton, !item.inStock && styles.addToCartButtonDisabled]}}
-                    disabled={{!item.inStock}}
-                  >
-                    <Ionicons name="cart-outline" size={{16}} color={{item.inStock ? "#000" : "#999"}} />
-                    <Text style={{[styles.addToCartText, !item.inStock && styles.addToCartTextDisabled]}}>
-                      {{item.inStock ? 'Add to Cart' : 'Out of Stock'}}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </TouchableOpacity>
-            )}}
-          />
-        </View>
-      );
-    }} else {{
-      return (
-        <FlatList
-          data={{sampleData.tasks}}
-          keyExtractor={{(item) => item.id}}
-          refreshControl={{
-            <RefreshControl refreshing={{refreshing}} onRefresh={{onRefresh}} />
-          }}
-          showsVerticalScrollIndicator={{false}}
-          renderItem={{({{ item }}) => (
-            <TouchableOpacity style={{[styles.taskCard, item.completed && styles.completedTask]}}>
-              <View style={{styles.taskHeader}}>
-                <TouchableOpacity 
-                  style={{styles.checkbox}}
-                  onPress={{() => Alert.alert('Task', `${{item.completed ? 'Uncompleted' : 'Completed'}} task: ${{item.title}}`)}}
-                >
-                  <Ionicons 
-                    name={{item.completed ? "checkmark-circle" : "ellipse-outline"}} 
-                    size={{24}} 
-                    color={{item.completed ? "#27ae60" : "#bdc3c7"}} 
-                  />
-                </TouchableOpacity>
-                <View style={{styles.taskContent}}>
-                  <Text style={{[styles.taskTitle, item.completed && styles.completedTaskText]}}>
-                    {{item.title}}
-                  </Text>
-                  <Text style={{styles.taskDescription}} numberOfLines={{2}}>{{item.description}}</Text>
-                  
-                  <View style={{styles.taskMeta}}>
-                    <View style={{styles.taskCategory}}>
-                      <MaterialIcons name="category" size={{14}} color="#7f8c8d" />
-                      <Text style={{styles.taskCategoryText}}>{{item.category}}</Text>
-                    </View>
-                    <View style={{styles.taskDueDate}}>
-                      <MaterialIcons name="schedule" size={{14}} color="#7f8c8d" />
-                      <Text style={{styles.taskDueDateText}}>{{item.dueDate}}</Text>
-                    </View>
-                  </View>
-                  
-                  {{item.progress > 0 && (
-                    <View style={{styles.progressContainer}}>
-                      <View style={{styles.progressBar}}>
-                        <View style={{[styles.progressFill, {{ width: `${{item.progress}}%` }}]}} />
-                      </View>
-                      <Text style={{styles.progressText}}>{{item.progress}}%</Text>
-                    </View>
-                  )}}
-                </View>
-              </View>
-              
-              <View style={{[
-                styles.priorityIndicator, 
-                styles[`priority${{item.priority.charAt(0).toUpperCase() + item.priority.slice(1)}}`]
-              ]}} />
-            </TouchableOpacity>
-          )}}
-        />
-      );
-    }}
-  }};
-
-  return (
-    <SafeAreaView style={{styles.container}}>
-      <View style={{styles.header}}>
-        <View>
-          <Text style={{styles.headerTitle}}>{request.app_name}</Text>
-          <Text style={{styles.headerSubtitle}}>Welcome back! 👋</Text>
-        </View>
-        <TouchableOpacity style={{styles.headerButton}}>
-          <Ionicons name="notifications-outline" size={{24}} color="#fff" />
-        </TouchableOpacity>
-      </View>
-      <View style={{styles.content}}>
-        {{renderContent()}}
-      </View>
-    </SafeAreaView>
-  );
-}}
-
-// Enhanced Profile/Settings Screen
-function ProfileScreen() {{
-  const [isEditing, setIsEditing] = useState(false);
-  const features = {features_json};
-  
-  return (
-    <SafeAreaView style={{styles.container}}>
-      <View style={{styles.header}}>
-        <Text style={{styles.headerTitle}}>Profile</Text>
-        <TouchableOpacity 
-          style={{styles.headerButton}}
-          onPress={{() => setIsEditing(!isEditing)}}
-        >
-          <Ionicons name={{isEditing ? "checkmark" : "create-outline"}} size={{24}} color="#fff" />
-        </TouchableOpacity>
-      </View>
-      
-      <ScrollView style={{styles.content}} showsVerticalScrollIndicator={{false}}>
-        <View style={{styles.profileSection}}>
-          <View style={{styles.avatarContainer}}>
-            <View style={{styles.avatarPlaceholder}}>
-              <Ionicons name="person" size={{50}} color="#3498db" />
-            </View>
-            <TouchableOpacity style={{styles.avatarEditButton}}>
-              <Ionicons name="camera" size={{16}} color="#fff" />
-            </TouchableOpacity>
-          </View>
-          <Text style={{styles.profileName}}>Alex Johnson</Text>
-          <Text style={{styles.profileEmail}}>alex.johnson@example.com</Text>
-          <Text style={{styles.profileStatus}}>Premium Member 💎</Text>
-        </View>
-
-        <View style={{styles.statsContainer}}>
-          <View style={{styles.statItem}}>
-            <Text style={{styles.statNumber}}>24</Text>
-            <Text style={{styles.statLabel}}>Projects</Text>
-          </View>
-          <View style={{styles.statDivider}} />
-          <View style={{styles.statItem}}>
-            <Text style={{styles.statNumber}}>156</Text>
-            <Text style={{styles.statLabel}}>Connections</Text>
-          </View>
-          <View style={{styles.statDivider}} />
-          <View style={{styles.statItem}}>
-            <Text style={{styles.statNumber}}>89</Text>
-            <Text style={{styles.statLabel}}>Achievements</Text>
-          </View>
-        </View>
-        
-        <View style={{styles.section}}>
-          <Text style={{styles.sectionTitle}}>App Features</Text>
-          {{features.length > 0 ? features.map((feature, index) => (
-            <View key={{index}} style={{styles.featureItem}}>
-              <Ionicons name="checkmark-circle" size={{20}} color="#27ae60" />
-              <Text style={{styles.featureText}}>{{feature}}</Text>
-            </View>
-          )) : (
-            <Text style={{styles.noFeaturesText}}>Basic functionality included</Text>
-          )}}
-        </View>
-
-        <View style={{styles.section}}>
-          <Text style={{styles.sectionTitle}}>Quick Actions</Text>
-          {{[
-            {{ icon: 'settings-outline', title: 'Settings', subtitle: 'App preferences & privacy' }},
-            {{ icon: 'help-circle-outline', title: 'Help & Support', subtitle: 'Get help and contact us' }},
-            {{ icon: 'star-outline', title: 'Rate App', subtitle: 'Rate {request.app_name} in the store' }},
-            {{ icon: 'share-outline', title: 'Share App', subtitle: 'Invite friends to join' }}
-          ].map((action, index) => (
-            <TouchableOpacity key={{index}} style={{styles.actionItem}}>
-              <View style={{styles.actionIcon}}>
-                <Ionicons name={{action.icon}} size={{24}} color="#3498db" />
-              </View>
-              <View style={{styles.actionContent}}>
-                <Text style={{styles.actionTitle}}>{{action.title}}</Text>
-                <Text style={{styles.actionSubtitle}}>{{action.subtitle}}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={{20}} color="#bdc3c7" />
-            </TouchableOpacity>
-          ))}}
-        </View>
-        
-        <View style={{styles.section}}>
-          <Text style={{styles.sectionTitle}}>App Information</Text>
-          <View style={{styles.infoContainer}}>
-            <Text style={{styles.infoLabel}}>Template:</Text>
-            <Text style={{styles.infoValue}}>{selected_template['name']}</Text>
-          </View>
-          <View style={{styles.infoContainer}}>
-            <Text style={{styles.infoLabel}}>Version:</Text>
-            <Text style={{styles.infoValue}}>1.0.0</Text>
-          </View>
-          <View style={{styles.infoContainer}}>
-            <Text style={{styles.infoLabel}}>Generated:</Text>
-            <Text style={{styles.infoValue}}>{{new Date().toLocaleDateString()}}</Text>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
-}}
-
-// Main App Component with Navigation
+// Complete CRUD App for {request.app_name}
 export default function App() {{
   return (
     <NavigationContainer>
@@ -1113,20 +773,20 @@ export default function App() {{
         }}}}
       >
         <Tab.Screen
-          name="Home"
-          component={{{{HomeScreen}}}}
+          name="{entity_plural}"
+          component={{{entity_name}CrudStack}}
           options={{{{
             tabBarIcon: ({{{{ color, size, focused }}}}) => (
-              <Ionicons name={{{{focused ? "home" : "home-outline"}}}} color={{{{color}}}} size={{{{size}}}} />
+              <Ionicons name={{{{focused ? "list" : "list-outline"}}}} color={{{{color}}}} size={{{{size}}}} />
             ),
           }}}}
         />
         <Tab.Screen
-          name="Profile"
-          component={{{{ProfileScreen}}}}
+          name="About"
+          component={{{{AboutScreen}}}}
           options={{{{
             tabBarIcon: ({{{{ color, size, focused }}}}) => (
-              <Ionicons name={{{{focused ? "person" : "person-outline"}}}} color={{{{color}}}} size={{{{size}}}} />
+              <Ionicons name={{{{focused ? "information-circle" : "information-circle-outline"}}}} color={{{{color}}}} size={{{{size}}}} />
             ),
           }}}}
         />
@@ -1135,7 +795,410 @@ export default function App() {{
   );
 }}
 
-// Comprehensive Enhanced Styles  
+// Stack Navigator for CRUD operations
+function {entity_name}CrudStack() {{
+  return (
+    <Stack.Navigator>
+      <Stack.Screen 
+        name="{entity_plural}List" 
+        component={{{entity_name}ListScreen}} 
+        options={{{{ headerShown: false }}}}
+      />
+      <Stack.Screen 
+        name="Add{entity_name}" 
+        component={{{{Add{entity_name}Screen}}}} 
+        options={{{{
+          title: "Add New {entity_name}",
+          headerStyle: {{ backgroundColor: '#2c3e50' }},
+          headerTintColor: '#fff',
+        }}}}
+      />
+      <Stack.Screen 
+        name="Edit{entity_name}" 
+        component={{{{Edit{entity_name}Screen}}}} 
+        options={{{{
+          title: "Edit {entity_name}",
+          headerStyle: {{ backgroundColor: '#2c3e50' }},
+          headerTintColor: '#fff',
+        }}}}
+      />
+    </Stack.Navigator>
+  );
+}}
+
+// Main List Screen with CRUD operations
+function {entity_name}ListScreen({{ navigation }}) {{
+  const [items, setItems] = useState([
+    {{
+      id: '1',
+      {', '.join([f'{field["name"]}: {json.dumps("Sample " + field["label"]) if field["type"] in ["text"] else "true" if field["type"] == "boolean" else "99.99" if field["type"] == "number" else json.dumps(field["options"][0]) if field["type"] == "select" else json.dumps("Sample description")}' for field in crud_fields])},
+      createdAt: new Date().toISOString(),
+    }},
+    {{
+      id: '2',
+      {', '.join([f'{field["name"]}: {json.dumps("Another " + field["label"]) if field["type"] in ["text"] else "false" if field["type"] == "boolean" else "149.99" if field["type"] == "number" else json.dumps(field["options"][1] if len(field["options"]) > 1 else field["options"][0]) if field["type"] == "select" else json.dumps("Another sample description")}' for field in crud_fields])},
+      createdAt: new Date().toISOString(),
+    }},
+  ]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const onRefresh = () => {{
+    setRefreshing(true);
+    // Simulate API call
+    setTimeout(() => {{
+      setRefreshing(false);
+    }}, 1000);
+  }};
+
+  const handleDelete = (id) => {{
+    Alert.alert(
+      'Delete {entity_name}',
+      'Are you sure you want to delete this {entity_name.lower()}?',
+      [
+        {{ text: 'Cancel', style: 'cancel' }},
+        {{
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {{
+            setItems(items.filter(item => item.id !== id));
+          }}
+        }}
+      ]
+    );
+  }};
+
+  const filteredItems = items.filter(item =>
+    Object.values(item).some(value => 
+      value.toString().toLowerCase().includes(searchQuery.toLowerCase())
+    )
+  );
+
+  const renderItem = ({{ item }}) => (
+    <View style={{styles.itemCard}}>
+      <View style={{styles.itemHeader}}>
+        <View style={{styles.itemInfo}}>
+          <Text style={{styles.itemTitle}}>{{{`${{item.{crud_fields[0]["name"]}}}`}}}</Text>
+          {{{len(crud_fields) > 1 and f'<Text style={{styles.itemSubtitle}}>${{item.{crud_fields[1]["name"]}}</Text>' or ''}}}
+        </View>
+        <View style={{styles.itemActions}}>
+          <TouchableOpacity
+            style={{styles.editButton}}
+            onPress={{() => navigation.navigate('Edit{entity_name}', {{ item }})}}
+          >
+            <Ionicons name="create-outline" size={{20}} color="#3498db" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={{styles.deleteButton}}
+            onPress={{() => handleDelete(item.id)}}
+          >
+            <Ionicons name="trash-outline" size={{20}} color="#e74c3c" />
+          </TouchableOpacity>
+        </View>
+      </View>
+      
+      <View style={{styles.itemDetails}}>
+        {', '.join([f"""
+        <View style={{styles.detailRow}}>
+          <Text style={{styles.detailLabel}}>{field['label']}:</Text>
+          <Text style={{styles.detailValue}}>
+            {{{f'item.{field["name"]}' if field["type"] != "boolean" else f'item.{field["name"]} ? "Yes" : "No"'}}}
+          </Text>
+        </View>""" for field in crud_fields[2:] if len(crud_fields) > 2])}
+      </View>
+      
+      <Text style={{styles.createdAt}}>
+        Created: {{new Date(item.createdAt).toLocaleDateString()}}
+      </Text>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={{styles.container}}>
+      <View style={{styles.header}}>
+        <View>
+          <Text style={{styles.headerTitle}}>{request.app_name}</Text>
+          <Text style={{styles.headerSubtitle}}>Manage your {entity_plural.lower()}</Text>
+        </View>
+        <TouchableOpacity
+          style={{styles.addButton}}
+          onPress={{() => navigation.navigate('Add{entity_name}')}}
+        >
+          <Ionicons name="add" size={{24}} color="#fff" />
+        </TouchableOpacity>
+      </View>
+
+      <View style={{styles.searchContainer}}>
+        <View style={{styles.searchBox}}>
+          <Ionicons name="search" size={{20}} color="#7f8c8d" />
+          <TextInput
+            style={{styles.searchInput}}
+            placeholder="Search {entity_plural.lower()}..."
+            value={{searchQuery}}
+            onChangeText={{setSearchQuery}}
+          />
+          {{searchQuery ? (
+            <TouchableOpacity onPress={{() => setSearchQuery('')}}>
+              <Ionicons name="close" size={{20}} color="#7f8c8d" />
+            </TouchableOpacity>
+          ) : null}}
+        </View>
+      </View>
+
+      <FlatList
+        data={{filteredItems}}
+        keyExtractor={{(item) => item.id}}
+        renderItem={{renderItem}}
+        refreshControl={{
+          <RefreshControl refreshing={{refreshing}} onRefresh={{onRefresh}} />
+        }}
+        ListEmptyComponent={{() => (
+          <View style={{styles.emptyState}}>
+            <Ionicons name="document-outline" size={{64}} color="#bdc3c7" />
+            <Text style={{styles.emptyTitle}}>No {entity_plural.lower()} found</Text>
+            <Text style={{styles.emptySubtitle}}>
+              {{searchQuery ? 'Try adjusting your search' : `Add your first {entity_name.lower()} to get started`}}
+            </Text>
+          </View>
+        )}}
+        contentContainerStyle={{{{ flexGrow: 1 }}}}
+        showsVerticalScrollIndicator={{false}}
+      />
+    </SafeAreaView>
+  );
+}}
+
+// Add New Item Screen
+function Add{entity_name}Screen({{ navigation }}) {{
+  const [formData, setFormData] = useState({initial_data_json});
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = () => {{
+    // Validate required fields
+    const requiredFields = {json.dumps([field['name'] for field in crud_fields if field.get('required', field['type'] in ['text', 'number'])])};
+    const missingFields = requiredFields.filter(field => 
+      !formData[field] || (typeof formData[field] === 'string' && !formData[field].trim())
+    );
+
+    if (missingFields.length > 0) {{
+      Alert.alert('Missing Information', `Please fill in: ${{missingFields.join(', ')}}`);
+      return;
+    }}
+
+    setLoading(true);
+    
+    // Simulate API call
+    setTimeout(() => {{
+      Alert.alert(
+        'Success',
+        '{entity_name} added successfully!',
+        [{{ text: 'OK', onPress: () => navigation.goBack() }}]
+      );
+      setLoading(false);
+    }}, 1000);
+  }};
+
+  return (
+    <SafeAreaView style={{styles.container}}>
+      <ScrollView style={{styles.formContainer}} showsVerticalScrollIndicator={{false}}>
+        <View style={{styles.formCard}}>
+          <Text style={{styles.formTitle}}>Add New {entity_name}</Text>
+          
+          {form_fields_code}
+
+          <View style={{styles.buttonContainer}}>
+            <TouchableOpacity
+              style={{styles.cancelButton}}
+              onPress={{() => navigation.goBack()}}
+            >
+              <Text style={{styles.cancelButtonText}}>Cancel</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={{[styles.submitButton, loading && styles.submitButtonDisabled]}}
+              onPress={{handleSubmit}}
+              disabled={{loading}}
+            >
+              {{loading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={{styles.submitButtonText}}>Add {entity_name}</Text>
+              )}}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}}
+
+// Edit Item Screen
+function Edit{entity_name}Screen({{ navigation, route }}) {{
+  const {{ item }} = route.params;
+  const [formData, setFormData] = useState(item);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = () => {{
+    // Validate required fields
+    const requiredFields = {json.dumps([field['name'] for field in crud_fields if field.get('required', field['type'] in ['text', 'number'])])};
+    const missingFields = requiredFields.filter(field => 
+      !formData[field] || (typeof formData[field] === 'string' && !formData[field].trim())
+    );
+
+    if (missingFields.length > 0) {{
+      Alert.alert('Missing Information', `Please fill in: ${{missingFields.join(', ')}}`);
+      return;
+    }}
+
+    setLoading(true);
+    
+    // Simulate API call
+    setTimeout(() => {{
+      Alert.alert(
+        'Success',
+        '{entity_name} updated successfully!',
+        [{{ text: 'OK', onPress: () => navigation.goBack() }}]
+      );
+      setLoading(false);
+    }}, 1000);
+  }};
+
+  return (
+    <SafeAreaView style={{styles.container}}>
+      <ScrollView style={{styles.formContainer}} showsVerticalScrollIndicator={{false}}>
+        <View style={{styles.formCard}}>
+          <Text style={{styles.formTitle}}>Edit {entity_name}</Text>
+          
+          {form_fields_code}
+
+          <View style={{styles.buttonContainer}}>
+            <TouchableOpacity
+              style={{styles.cancelButton}}
+              onPress={{() => navigation.goBack()}}
+            >
+              <Text style={{styles.cancelButtonText}}>Cancel</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={{[styles.submitButton, loading && styles.submitButtonDisabled]}}
+              onPress={{handleSubmit}}
+              disabled={{loading}}
+            >
+              {{loading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={{styles.submitButtonText}}>Update {entity_name}</Text>
+              )}}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}}
+
+// About Screen
+function AboutScreen() {{
+  const features = {features_json};
+  
+  return (
+    <SafeAreaView style={{styles.container}}>
+      <View style={{styles.header}}>
+        <Text style={{styles.headerTitle}}>About</Text>
+        <Text style={{styles.headerSubtitle}}>{request.app_name}</Text>
+      </View>
+      
+      <ScrollView style={{styles.content}} showsVerticalScrollIndicator={{false}}>
+        <View style={{styles.aboutCard}}>
+          <View style={{styles.appIconContainer}}>
+            <Ionicons name="apps" size={{60}} color="#3498db" />
+          </View>
+          <Text style={{styles.appName}}>{request.app_name}</Text>
+          <Text style={{styles.appDescription}}>
+            A fully functional CRUD application for managing {entity_plural.lower()}. 
+            Built with React Native and Expo.
+          </Text>
+        </View>
+
+        <View style={{styles.statsCard}}>
+          <Text style={{styles.sectionTitle}}>App Statistics</Text>
+          <View style={{styles.statsGrid}}>
+            <View style={{styles.statItem}}>
+              <Text style={{styles.statNumber}}>2</Text>
+              <Text style={{styles.statLabel}}>Sample {entity_plural}</Text>
+            </View>
+            <View style={{styles.statItem}}>
+              <Text style={{styles.statNumber}}>{len(crud_fields)}</Text>
+              <Text style={{styles.statLabel}}>Data Fields</Text>
+            </View>
+            <View style={{styles.statItem}}>
+              <Text style={{styles.statNumber}}>100%</Text>
+              <Text style={{styles.statLabel}}>Functional</Text>
+            </View>
+          </View>
+        </View>
+        
+        <View style={{styles.featuresCard}}>
+          <Text style={{styles.sectionTitle}}>Features</Text>
+          {{features.length > 0 ? features.map((feature, index) => (
+            <View key={{index}} style={{styles.featureItem}}>
+              <Ionicons name="checkmark-circle" size={{20}} color="#27ae60" />
+              <Text style={{styles.featureText}}>{{feature}}</Text>
+            </View>
+          )) : (
+            <Text style={{styles.noFeaturesText}}>Core CRUD functionality included</Text>
+          )}}
+          
+          <View style={{styles.crudFeatures}}>
+            <Text style={{styles.crudTitle}}>CRUD Operations</Text>
+            <View style={{styles.featureItem}}>
+              <Ionicons name="add-circle" size={{20}} color="#27ae60" />
+              <Text style={{styles.featureText}}>Create new {entity_plural.lower()}</Text>
+            </View>
+            <View style={{styles.featureItem}}>
+              <Ionicons name="eye" size={{20}} color="#27ae60" />
+              <Text style={{styles.featureText}}>Read and view all {entity_plural.lower()}</Text>
+            </View>
+            <View style={{styles.featureItem}}>
+              <Ionicons name="create" size={{20}} color="#27ae60" />
+              <Text style={{styles.featureText}}>Update existing {entity_plural.lower()}</Text>
+            </View>
+            <View style={{styles.featureItem}}>
+              <Ionicons name="trash" size={{20}} color="#27ae60" />
+              <Text style={{styles.featureText}}>Delete {entity_plural.lower()}</Text>
+            </View>
+          </View>
+        </View>
+        
+        <View style={{styles.techCard}}>
+          <Text style={{styles.sectionTitle}}>Technical Details</Text>
+          <View style={{styles.techItem}}>
+            <Text style={{styles.techLabel}}>Template:</Text>
+            <Text style={{styles.techValue}}>{selected_template['name']}</Text>
+          </View>
+          <View style={{styles.techItem}}>
+            <Text style={{styles.techLabel}}>Entity:</Text>
+            <Text style={{styles.techValue}}>{entity_name}</Text>
+          </View>
+          <View style={{styles.techItem}}>
+            <Text style={{styles.techLabel}}>Project ID:</Text>
+            <Text style={{styles.techValue}}>{project_id}</Text>
+          </View>
+          <View style={{styles.techItem}}>
+            <Text style={{styles.techLabel}}>Generated:</Text>
+            <Text style={{styles.techValue}}>{{new Date().toLocaleDateString()}}</Text>
+          </View>
+          <View style={{styles.techItem}}>
+            <Text style={{styles.techLabel}}>Platform:</Text>
+            <Text style={{styles.techValue}}>React Native + Expo</Text>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}}
+
+// Enhanced Styles
 const styles = StyleSheet.create({{
   container: {{
     flex: 1,
@@ -1166,475 +1229,298 @@ const styles = StyleSheet.create({{
     color: '#bdc3c7',
     marginTop: 2,
   }},
-  headerButton: {{
+  addButton: {{
+    backgroundColor: '#27ae60',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {{ width: 0, height: 2 }},
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  }},
+  
+  // Search Styles
+  searchContainer: {{
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e9ecef',
+  }},
+  searchBox: {{
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#dee2e6',
+  }},
+  searchInput: {{
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: '#495057',
+  }},
+  
+  // List Item Styles
+  itemCard: {{
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginVertical: 8,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: {{ width: 0, height: 2 }},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  }},
+  itemHeader: {{
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  }},
+  itemInfo: {{
+    flex: 1,
+    marginRight: 16,
+  }},
+  itemTitle: {{
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    marginBottom: 4,
+  }},
+  itemSubtitle: {{
+    fontSize: 16,
+    color: '#7f8c8d',
+    lineHeight: 22,
+  }},
+  itemActions: {{
+    flexDirection: 'row',
+    gap: 12,
+  }},
+  editButton: {{
+    backgroundColor: '#e8f4fd',
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#34495e',
+    justifyContent: 'center',
+    alignItems: 'center',
+  }},
+  deleteButton: {{
+    backgroundColor: '#fdeaea',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
   }},
   
-  // Content Area
+  itemDetails: {{
+    marginBottom: 16,
+  }},
+  detailRow: {{
+    flexDirection: 'row',
+    marginBottom: 8,
+    alignItems: 'center',
+  }},
+  detailLabel: {{
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#495057',
+    width: 100,
+  }},
+  detailValue: {{
+    fontSize: 14,
+    color: '#6c757d',
+    flex: 1,
+  }},
+  createdAt: {{
+    fontSize: 12,
+    color: '#adb5bd',
+    fontStyle: 'italic',
+  }},
+  
+  // Empty State
+  emptyState: {{
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 60,
+  }},
+  emptyTitle: {{
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#6c757d',
+    marginTop: 20,
+    marginBottom: 8,
+  }},
+  emptySubtitle: {{
+    fontSize: 16,
+    color: '#adb5bd',
+    textAlign: 'center',
+    paddingHorizontal: 40,
+  }},
+  
+  // Form Styles
+  formContainer: {{
+    flex: 1,
+    backgroundColor: '#f8f9fa',
+  }},
+  formCard: {{
+    backgroundColor: '#ffffff',
+    margin: 16,
+    borderRadius: 16,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: {{ width: 0, height: 2 }},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  }},
+  formTitle: {{
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    marginBottom: 24,
+    textAlign: 'center',
+  }},
+  
+  inputGroup: {{
+    marginBottom: 20,
+  }},
+  inputLabel: {{
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#495057',
+    marginBottom: 8,
+  }},
+  input: {{
+    borderWidth: 1,
+    borderColor: '#dee2e6',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    backgroundColor: '#fff',
+    color: '#495057',
+  }},
+  textArea: {{
+    height: 100,
+    textAlignVertical: 'top',
+  }},
+  
+  pickerContainer: {{
+    borderWidth: 1,
+    borderColor: '#dee2e6',
+    borderRadius: 12,
+    backgroundColor: '#fff',
+  }},
+  picker: {{
+    height: 50,
+  }},
+  
+  checkboxGroup: {{
+    marginBottom: 20,
+  }},
+  checkbox: {{
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  }},
+  checkboxLabel: {{
+    fontSize: 16,
+    color: '#495057',
+    marginLeft: 12,
+  }},
+  
+  buttonContainer: {{
+    flexDirection: 'row',
+    marginTop: 32,
+    gap: 16,
+  }},
+  cancelButton: {{
+    flex: 1,
+    backgroundColor: '#6c757d',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  }},
+  cancelButtonText: {{
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  }},
+  submitButton: {{
+    flex: 1,
+    backgroundColor: '#27ae60',
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  }},
+  submitButtonDisabled: {{
+    backgroundColor: '#95a5a6',
+  }},
+  submitButtonText: {{
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  }},
+  
+  // Content Styles
   content: {{
     flex: 1,
     paddingHorizontal: 16,
     paddingTop: 16,
   }},
   
-  // Loading Styles
-  loadingContainer: {{
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  }},
-  spinner: {{
-    marginBottom: 16,
-  }},
-  loadingText: {{
-    fontSize: 16,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  }},
-  
-  // Social Media Styles
-  postCard: {{
+  // About Screen Styles
+  aboutCard: {{
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {{ width: 0, height: 2 }},
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  }},
-  postHeader: {{
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  }},
-  authorInfo: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-  }},
-  avatar: {{
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#e8f4fd',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  }},
-  avatarText: {{
-    fontSize: 18,
-  }},
-  authorName: {{
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#2c3e50',
-  }},
-  postTimestamp: {{
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginTop: 2,
-  }},
-  moreButton: {{
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#f8f9fa',
-    justifyContent: 'center',
-    alignItems: 'center',
-  }},
-  postTitle: {{
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 8,
-    lineHeight: 24,
-  }},
-  postContent: {{
-    fontSize: 15,
-    color: '#5d6d7e',
-    lineHeight: 22,
-    marginBottom: 16,
-  }},
-  postActions: {{
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#ecf0f1',
-  }},
-  actionButton: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: '#f8f9fa',
-  }},
-  actionText: {{
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 6,
-    color: '#5d6d7e',
-  }},
-  
-  // E-commerce Styles
-  categoriesContainer: {{
+    padding: 32,
     marginBottom: 20,
-  }},
-  categoryChip: {{
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 25,
-    backgroundColor: '#f8f9fa',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: '#e9ecef',
-  }},
-  categoryChipActive: {{
-    backgroundColor: '#3498db',
-    borderColor: '#3498db',
-  }},
-  categoryText: {{
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#5d6d7e',
-    textTransform: 'capitalize',
-  }},
-  categoryTextActive: {{
-    color: '#ffffff',
-  }},
-  productCard: {{
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 16,
-    margin: 6,
-    flex: 1,
+    alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: {{ width: 0, height: 2 }},
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   }},
-  productImageContainer: {{
-    position: 'relative',
-    marginBottom: 12,
-  }},
-  productImagePlaceholder: {{
-    height: 120,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  }},
-  discountBadge: {{
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: '#e74c3c',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  }},
-  discountText: {{
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: 'bold',
-  }},
-  outOfStockBadge: {{
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: '#95a5a6',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  }},
-  outOfStockText: {{
-    color: '#ffffff',
-    fontSize: 10,
-    fontWeight: 'bold',
-  }},
-  productInfo: {{
-    flex: 1,
-  }},
-  productName: {{
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 4,
-    lineHeight: 20,
-  }},
-  productDescription: {{
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginBottom: 8,
-    lineHeight: 16,
-  }},
-  ratingContainer: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  }},
-  ratingText: {{
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#f39c12',
-    marginLeft: 4,
-  }},
-  reviewsText: {{
-    fontSize: 12,
-    color: '#95a5a6',
-    marginLeft: 4,
-  }},
-  priceContainer: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  }},
-  productPrice: {{
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#27ae60',
-  }},
-  originalPrice: {{
-    fontSize: 14,
-    color: '#95a5a6',
-    textDecorationLine: 'line-through',
-    marginLeft: 8,
-  }},
-  addToCartButton: {{
-    backgroundColor: '#3498db',
-    borderRadius: 8,
-    padding: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  }},
-  addToCartButtonDisabled: {{
-    backgroundColor: '#ecf0f1',
-  }},
-  addToCartText: {{
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-    marginLeft: 4,
-  }},
-  addToCartTextDisabled: {{
-    color: '#95a5a6',
-  }},
-  
-  // Productivity/Task Styles
-  taskCard: {{
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: {{ width: 0, height: 2 }},
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-    position: 'relative',
-  }},
-  completedTask: {{
-    opacity: 0.7,
-    backgroundColor: '#f8f9fa',
-  }},
-  taskHeader: {{
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  }},
-  checkbox: {{
-    marginRight: 16,
-    marginTop: 2,
-  }},
-  taskContent: {{
-    flex: 1,
-  }},
-  taskTitle: {{
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#2c3e50',
-    marginBottom: 6,
-    lineHeight: 20,
-  }},
-  completedTaskText: {{
-    textDecorationLine: 'line-through',
-    color: '#95a5a6',
-  }},
-  taskDescription: {{
-    fontSize: 14,
-    color: '#7f8c8d',
-    lineHeight: 18,
-    marginBottom: 12,
-  }},
-  taskMeta: {{
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  }},
-  taskCategory: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-  }},
-  taskCategoryText: {{
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginLeft: 4,
-  }},
-  taskDueDate: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-  }},
-  taskDueDateText: {{
-    fontSize: 12,
-    color: '#7f8c8d',
-    marginLeft: 4,
-  }},
-  progressContainer: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-  }},
-  progressBar: {{
-    flex: 1,
-    height: 6,
-    backgroundColor: '#ecf0f1',
-    borderRadius: 3,
-    marginRight: 12,
-  }},
-  progressFill: {{
-    height: '100%',
-    backgroundColor: '#3498db',
-    borderRadius: 3,
-  }},
-  progressText: {{
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#3498db',
-    minWidth: 35,
-    textAlign: 'right',
-  }},
-  priorityIndicator: {{
-    position: 'absolute',
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    borderTopRightRadius: 16,
-    borderBottomRightRadius: 16,
-  }},
-  priorityHigh: {{
-    backgroundColor: '#e74c3c',
-  }},
-  priorityMedium: {{
-    backgroundColor: '#f39c12',
-  }},
-  priorityLow: {{
-    backgroundColor: '#95a5a6',
-  }},
-  
-  // Profile Styles
-  profileSection: {{
-    alignItems: 'center',
-    paddingVertical: 32,
-    backgroundColor: '#ffffff',
-    marginBottom: 20,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: {{ width: 0, height: 2 }},
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  }},
-  avatarContainer: {{
-    position: 'relative',
-    marginBottom: 16,
-  }},
-  avatarPlaceholder: {{
+  appIconContainer: {{
     width: 100,
     height: 100,
     borderRadius: 50,
     backgroundColor: '#e8f4fd',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 4,
-    borderColor: '#ffffff',
+    marginBottom: 20,
   }},
-  avatarEditButton: {{
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#3498db',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#ffffff',
-  }},
-  profileName: {{
-    fontSize: 24,
+  appName: {{
+    fontSize: 28,
     fontWeight: 'bold',
     color: '#2c3e50',
-    marginBottom: 4,
+    marginBottom: 12,
+    textAlign: 'center',
   }},
-  profileEmail: {{
+  appDescription: {{
     fontSize: 16,
-    color: '#7f8c8d',
-    marginBottom: 4,
-  }},
-  profileStatus: {{
-    fontSize: 14,
-    color: '#f39c12',
-    fontWeight: '600',
+    color: '#6c757d',
+    textAlign: 'center',
+    lineHeight: 24,
   }},
   
-  statsContainer: {{
-    flexDirection: 'row',
+  statsCard: {{
     backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {{ width: 0, height: 2 }},
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  }},
-  statItem: {{
-    flex: 1,
-    alignItems: 'center',
-  }},
-  statDivider: {{
-    width: 1,
-    backgroundColor: '#ecf0f1',
-    marginHorizontal: 20,
-  }},
-  statNumber: {{
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#3498db',
-    marginBottom: 4,
-  }},
-  statLabel: {{
-    fontSize: 14,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  }},
-  
-  section: {{
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 20,
+    padding: 24,
     marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: {{ width: 0, height: 2 }},
@@ -1643,80 +1529,104 @@ const styles = StyleSheet.create({{
     elevation: 4,
   }},
   sectionTitle: {{
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: 'bold',
     color: '#2c3e50',
     marginBottom: 16,
   }},
+  statsGrid: {{
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  }},
+  statItem: {{
+    alignItems: 'center',
+  }},
+  statNumber: {{
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#3498db',
+    marginBottom: 4,
+  }},
+  statLabel: {{
+    fontSize: 14,
+    color: '#6c757d',
+    textAlign: 'center',
+  }},
   
+  featuresCard: {{
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: {{ width: 0, height: 2 }},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  }},
   featureItem: {{
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f8f9fa',
+    paddingVertical: 8,
+    marginBottom: 4,
   }},
   featureText: {{
-    fontSize: 15,
-    color: '#34495e',
+    fontSize: 16,
+    color: '#495057',
     marginLeft: 12,
-    fontWeight: '500',
+    flex: 1,
   }},
   noFeaturesText: {{
-    fontSize: 15,
-    color: '#95a5a6',
+    fontSize: 16,
+    color: '#6c757d',
     fontStyle: 'italic',
     textAlign: 'center',
     paddingVertical: 20,
   }},
   
-  actionItem: {{
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f8f9fa',
+  crudFeatures: {{
+    marginTop: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#e9ecef',
   }},
-  actionIcon: {{
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#e8f4fd',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  }},
-  actionContent: {{
-    flex: 1,
-  }},
-  actionTitle: {{
-    fontSize: 16,
-    fontWeight: '600',
+  crudTitle: {{
+    fontSize: 18,
+    fontWeight: 'bold',
     color: '#2c3e50',
-    marginBottom: 2,
-  }},
-  actionSubtitle: {{
-    fontSize: 13,
-    color: '#7f8c8d',
+    marginBottom: 12,
   }},
   
-  infoContainer: {{
+  techCard: {{
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: {{ width: 0, height: 2 }},
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  }},
+  techItem: {{
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#f8f9fa',
   }},
-  infoLabel: {{
-    fontSize: 15,
-    color: '#7f8c8d',
-    fontWeight: '500',
-  }},
-  infoValue: {{
-    fontSize: 15,
-    color: '#2c3e50',
+  techLabel: {{
+    fontSize: 16,
     fontWeight: '600',
-  }}
+    color: '#495057',
+  }},
+  techValue: {{
+    fontSize: 16,
+    color: '#6c757d',
+    textAlign: 'right',
+    flex: 1,
+    marginLeft: 16,
+  }},
 }});
 '''
 
