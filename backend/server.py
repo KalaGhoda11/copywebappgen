@@ -271,17 +271,25 @@ Respond with a detailed JSON analysis of your app design approach:
                 # Check if using Emergent LLM or OpenAI
                 if hasattr(llm_client, 'send_message'):  # Emergent LLM
                     from emergentintegrations.llm.chat import UserMessage
-                    import asyncio
                     
                     user_message = UserMessage(text=ai_prompt)
                     ai_response = await llm_client.send_message(user_message)
-                    response_text = ai_response.text
+                    
+                    # Handle different response types
+                    if hasattr(ai_response, 'text'):
+                        response_text = ai_response.text
+                    elif hasattr(ai_response, 'content'):
+                        response_text = ai_response.content
+                    elif isinstance(ai_response, str):
+                        response_text = ai_response
+                    else:
+                        response_text = str(ai_response)
                     
                 elif hasattr(llm_client, 'chat'):  # OpenAI
                     response = llm_client.chat.completions.create(
                         model="gpt-4o-mini",
                         messages=[
-                            {"role": "system", "content": "You are an expert React Native/Expo mobile app developer specializing in creating high-quality, fully functional mobile applications."},
+                            {"role": "system", "content": "You are an expert React Native/Expo mobile app developer specializing in creating high-quality, fully functional CRUD mobile applications."},
                             {"role": "user", "content": ai_prompt}
                         ],
                         max_tokens=2000
@@ -290,12 +298,12 @@ Respond with a detailed JSON analysis of your app design approach:
                 else:
                     response_text = "Unknown AI client type"
                 
-                # Try to parse AI response as JSON
+                # Try to parse AI response as JSON, otherwise use as plain text
                 try:
                     ai_analysis_data = json.loads(response_text)
-                    ai_analysis = ai_analysis_data.get('analysis', response_text)
+                    ai_analysis = ai_analysis_data.get('analysis', response_text[:500] + "...")
                 except:
-                    ai_analysis = response_text
+                    ai_analysis = response_text[:500] + "..." if len(response_text) > 500 else response_text
                 
             except Exception as ai_error:
                 print(f"AI processing error: {ai_error}")
